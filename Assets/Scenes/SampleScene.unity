@@ -534,7 +534,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::WeaponSlot
   projectileTemplate: {fileID: 9023151702631907059, guid: 3f7e74a17b9f8184bb5b8cc1da6c0c33, type: 3}
   firePoint: {fileID: 384561036}
-  projectileSpeed: 10
+  projectileSpeed: 5
   attackRange: 10
   enemyTag: Enemy
   attackInterval: 0.5
