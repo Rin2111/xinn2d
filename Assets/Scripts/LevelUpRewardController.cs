@@ -64,7 +64,8 @@ public sealed class LevelUpRewardController : MonoBehaviour
         }
         levelUpPanel.SetActive(false);
         player.LevelChanged += HandleLevelChanged;
-        player.Died += HandleGameOver;
+        gameManager.GameOverStarted += HandleGameOver;
+        if (gameManager.IsGameOver) HandleGameOver();
     }
 
     private void OnDisable()
@@ -78,7 +79,7 @@ public sealed class LevelUpRewardController : MonoBehaviour
     private void OnDestroy()
     {
         if (player != null) player.LevelChanged -= HandleLevelChanged;
-        if (player != null) player.Died -= HandleGameOver;
+        if (gameManager != null) gameManager.GameOverStarted -= HandleGameOver;
         if (choiceCards != null)
         {
             for (int i = 0; i < Mathf.Min(choiceCards.Length, listeners.Length); i++)
@@ -87,13 +88,13 @@ public sealed class LevelUpRewardController : MonoBehaviour
                     choiceCards[i].ChoiceButton.onClick.RemoveListener(listeners[i]);
             }
         }
-        if (pausedForReward)
+        if (pausedForReward && (gameManager == null || !gameManager.IsGameOver))
             Time.timeScale = previousTimeScale;
     }
 
     private void HandleLevelChanged(int level)
     {
-        if (!isActiveAndEnabled || player.IsDead) return;
+        if (!isActiveAndEnabled || player.IsDead || gameManager.IsGameOver) return;
         pendingRewards++;
         UpdatePendingCount();
         if (pausedForReward) return;
@@ -143,7 +144,7 @@ public sealed class LevelUpRewardController : MonoBehaviour
     private void Choose(int index)
     {
         if (!isActiveAndEnabled || !pausedForReward || choosing || pendingRewards <= 0 || reopenFrame != 0 ||
-            player == null || player.IsDead ||
+            player == null || player.IsDead || gameManager.IsGameOver ||
             index < 0 || index >= choices.Count) return;
 
         choosing = true;
@@ -186,13 +187,14 @@ public sealed class LevelUpRewardController : MonoBehaviour
         levelUpPanel.SetActive(false);
         pausedForReward = false;
         UpdatePendingCount();
-        Time.timeScale = previousTimeScale;
+        if (gameManager == null || !gameManager.IsGameOver)
+            Time.timeScale = previousTimeScale;
     }
 
-    private void HandleGameOver(PlayerUnit deadPlayer)
+    private void HandleGameOver()
     {
         pendingRewards = 0;
-        if (pausedForReward) Time.timeScale = previousTimeScale;
+        // 結算階段擁有最後的暫停狀態，不能恢復戰鬥時間。
         pausedForReward = false;
         reopenFrame = 0;
         choices.Clear();
@@ -203,7 +205,9 @@ public sealed class LevelUpRewardController : MonoBehaviour
     [ContextMenu("課堂測試：連升兩級")]
     private void TestTwoLevels()
     {
-        if (!Application.isPlaying || pausedForReward || player == null || player.IsDead) return;
+        if (!Application.isPlaying || !isActiveAndEnabled || pausedForReward ||
+            Time.timeScale <= 0f || gameManager == null || gameManager.IsGameOver ||
+            player == null || player.IsDead) return;
         var experience = player.GetComponent<PlayerExperience>();
         if (experience == null) return;
         long required = experience.RequiredExperience;
